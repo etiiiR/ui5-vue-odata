@@ -4128,10 +4128,14 @@ export abstract class ODataModel {
         this.responsePaths.set(response, this.requestPath(url))
         this.updateResponseMessages(response, body, this.requestPath(url))
         if (!response.ok) {
-          throw new ODataRequestError(`OData metadata request failed (${response.status} ${response.statusText}): ${body}`, {
+          const payload = this.parseErrorPayload(body)
+          // Name the service's own message, or the readable text of an HTML error page, not the raw markup.
+          const serviceMessage = this.getErrorMessage(payload, response.status, response.statusText)
+          const summary = serviceMessage.startsWith('OData request failed (') ? serviceMessage.replace(/^OData request failed \([^)]*\)\.\s*/, '') : serviceMessage
+          throw new ODataRequestError(`OData metadata request failed (${response.status} ${response.statusText})${summary ? `: ${summary}` : '.'}`, {
             status: response.status,
             statusText: response.statusText,
-            payload: this.parseErrorPayload(body),
+            payload,
             requestPath: this.requestPath(url),
           })
         }

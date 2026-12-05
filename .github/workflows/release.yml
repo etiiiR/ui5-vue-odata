@@ -52,8 +52,17 @@ jobs:
         run: npm config set //registry.npmjs.org/:_authToken "${NPM_TOKEN}"
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Pack with pnpm so catalog and workspace versions are resolved
+        run: pnpm pack --pack-destination package
+      - name: Check the packed manifest has no pnpm-only specifiers
+        run: |
+          tar -xzf package/*.tgz -O package/package.json > package/manifest.json
+          if grep -E '"(catalog|workspace):' package/manifest.json; then
+            echo "::error::The packed package.json still contains catalog: or workspace: specifiers"
+            exit 1
+          fi
       - name: Publish to npm with provenance
-        run: npm publish --provenance --access public
+        run: npm publish package/*.tgz --provenance --access public
       - name: Create the GitHub release
         run: gh release create "${GITHUB_REF_NAME}" --generate-notes --verify-tag
         env:

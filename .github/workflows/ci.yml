@@ -33,6 +33,13 @@ jobs:
       - run: pnpm check:package
       - name: Pack
         run: pnpm pack --pack-destination package
+      - name: Check the packed manifest has no pnpm-only specifiers
+        run: |
+          tar -xzf package/*.tgz -O package/package.json > package/manifest.json
+          if grep -E '"(catalog|workspace):' package/manifest.json; then
+            echo "::error::The packed package.json still contains catalog: or workspace: specifiers"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: package

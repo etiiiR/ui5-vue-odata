@@ -1,5 +1,6 @@
 # @ui5-vue/odata
 
+[![CI](https://github.com/etiiiR/ui5-vue-odata-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/etiiiR/ui5-vue-odata-oss/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Vue 3.5+](https://img.shields.io/badge/vue-3.5%2B-42b883.svg)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6.svg)](https://www.typescriptlang.org)

@@ -6,13 +6,13 @@
   "description": "OData V2 and V4 models for Vue 3 with UI5-compatible semantics: batch, ETags, drafts, CSRF and messages.",
   "author": "Etienne Roulet",
   "license": "Apache-2.0",
-  "homepage": "https://github.com/etiiiR/ui5-vue-odata-oss#readme",
+  "homepage": "https://github.com/etiiiR/ui5-vue-odata#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/etiiiR/ui5-vue-odata-oss.git"
+    "url": "git+https://github.com/etiiiR/ui5-vue-odata.git"
   },
   "bugs": {
-    "url": "https://github.com/etiiiR/ui5-vue-odata-oss/issues"
+    "url": "https://github.com/etiiiR/ui5-vue-odata/issues"
   },
   "sideEffects": false,
   "exports": {

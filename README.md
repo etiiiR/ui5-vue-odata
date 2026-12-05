@@ -1,12 +1,12 @@
 # @ui5-vue/odata
 
-[![CI](https://github.com/etiiiR/ui5-vue-odata-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/etiiiR/ui5-vue-odata-oss/actions/workflows/ci.yml)
+[![CI](https://github.com/etiiiR/ui5-vue-odata/actions/workflows/ci.yml/badge.svg)](https://github.com/etiiiR/ui5-vue-odata/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Vue 3.5+](https://img.shields.io/badge/vue-3.5%2B-42b883.svg)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6.svg)](https://www.typescriptlang.org)
 [![OData V2 and V4](https://img.shields.io/badge/OData-V2%20%7C%20V4-e9730c.svg)](https://www.odata.org)
 
-**OData V2 and V4 models for Vue 3**, with the semantics UI5 developers know: batch groups, ETags, drafts, CSRF tokens and backend messages. They are exposed as reactive composables, so they work with any Vue UI, not only [`@ui5-vue/components`](https://github.com/etiiiR/ui5-vue-components-oss).
+**OData V2 and V4 models for Vue 3**, with the semantics UI5 developers know: batch groups, ETags, drafts, CSRF tokens and backend messages. They are exposed as reactive composables, so they work with any Vue UI, not only [`@ui5-vue/components`](https://github.com/etiiiR/ui5-vue-components).
 
 ![Request flow: a Vue component binds through useODataList to the OData model, which sends requests to the OData service](docs/images/odata-flow.svg)
 
@@ -24,9 +24,9 @@
 The package is not on npm yet. Build it and its peer `@ui5-vue/core` from source (Node.js 22.12+, pnpm 10):
 
 ```sh
-git clone https://github.com/etiiiR/ui5-vue-core-oss.git
-git clone https://github.com/etiiiR/ui5-vue-odata-oss.git
-for repo in ui5-vue-core-oss ui5-vue-odata-oss; do
+git clone https://github.com/etiiiR/ui5-vue-core.git
+git clone https://github.com/etiiiR/ui5-vue-odata.git
+for repo in ui5-vue-core ui5-vue-odata; do
   (cd "$repo" && pnpm install --frozen-lockfile && pnpm build && pnpm pack --pack-destination ../packs)
 done
 
@@ -86,14 +86,14 @@ Create the model once, outside the component or in a store, and share it.
 
 Filters use the familiar descriptor shape: `{ path, operator, value1, value2 }`, nested with `filters` and `and`.
 
-The full binding reference, including count modes, side effects, retry-after handling and canonical paths, is in the [component guide](https://github.com/etiiiR/ui5-vue-components-oss/blob/main/docs/guide.md#bind-an-odata-service).
+The full binding reference, including count modes, side effects, retry-after handling and canonical paths, is in the [component guide](https://github.com/etiiiR/ui5-vue-components/blob/main/docs/guide.md#bind-an-odata-service).
 
 ## Try it against a real service
 
 The components repository ships a small SAP CAP service with V4 and V2 endpoints, drafts and CSRF handling. Its OData stories use this package:
 
 ```sh
-cd ui5-vue-components-oss
+cd ui5-vue-components
 pnpm cap:install && pnpm storybook
 ```
 

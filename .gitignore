@@ -1,6 +1,4 @@
 .DS_Store
-.vite-ssg-dist
-.vite-ssg-temp
 *.local
 dist
 dist-ssr
@@ -35,8 +33,6 @@ storybook-static
 /references/sapui5/*/resources/sap/ui/core/themes/*/fonts/*.woff2
 src/components.d.ts
 
-# Reference UI5 app (own git repo, node_modules)
-allocation_manager_reference/
 
 .env
 .env.*

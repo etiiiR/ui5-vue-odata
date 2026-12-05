@@ -1,35 +1,117 @@
 # @ui5-vue/odata
 
-This is an independent open-source project. It is not affiliated with, sponsored by, or endorsed by SAP SE. SAP, SAPUI5, OpenUI5, UI5, and SAP Fiori are trademarks or registered trademarks of SAP SE in Germany and other countries and are used here only to describe compatibility.
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Vue 3.5+](https://img.shields.io/badge/vue-3.5%2B-42b883.svg)](https://vuejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6.svg)](https://www.typescriptlang.org)
+[![OData V2 and V4](https://img.shields.io/badge/OData-V2%20%7C%20V4-e9730c.svg)](https://www.odata.org)
 
-OData V2/V4 models for Vue 3 with UI5-compatible model semantics: batch requests, ETags, draft handling, CSRF tokens and backend messages. Depends on `@ui5-vue/core`.
+**OData V2 and V4 models for Vue 3**, with the semantics UI5 developers know: batch groups, ETags, drafts, CSRF tokens and backend messages. They are exposed as reactive composables, so they work with any Vue UI, not only [`@ui5-vue/components`](https://github.com/etiiiR/ui5-vue-components-oss).
 
-## Install after the npm release
+![Request flow: a Vue component binds through useODataList to the OData model, which sends requests to the OData service](docs/images/odata-flow.svg)
+
+## Features
+
+- **Composables:** `useODataList`, `useODataContext`, `useODataProperty` and `useODataMessages` return Vue refs. Reads still in flight are cancelled when the component unmounts.
+- **V4 and V2:** `createODataV4Model` and `createODataV2Model` share one binding API.
+- **Writes done right:** CSRF token fetch and retry, `If-Match` ETags, `$batch` with `$auto` or named groups, `submitBatch` and `resetChanges`.
+- **Drafts:** create, edit, activate and discard, with draft status for list rows.
+- **Metadata:** types inferred from `$metadata`, annotations, value helps and filter conditions.
+- **Messages:** server messages become field value states (`valueState`, `valueStateText`).
+
+## Installation
+
+The package is not on npm yet. Build it and its peer `@ui5-vue/core` from source (Node.js 22.12+, pnpm 10):
 
 ```sh
-pnpm add @ui5-vue/odata @ui5-vue/core vue
+git clone https://github.com/etiiiR/ui5-vue-core-oss.git
+git clone https://github.com/etiiiR/ui5-vue-odata-oss.git
+for repo in ui5-vue-core-oss ui5-vue-odata-oss; do
+  (cd "$repo" && pnpm install --frozen-lockfile && pnpm build && pnpm pack --pack-destination ../packs)
+done
+
+# in your app
+npm install vue ./packs/ui5-vue-core-0.1.0.tgz ./packs/ui5-vue-odata-0.1.0.tgz
 ```
 
-Every module is a subpath export, e.g. `@ui5-vue/odata/v4`.
+After the npm release: `npm install @ui5-vue/odata @ui5-vue/core vue`.
 
-## Build locally
+## Quick start
+
+```vue
+<script setup lang="ts">
+import { useODataList } from '@ui5-vue/odata'
+import { createODataV4Model } from '@ui5-vue/odata/v4'
+
+interface Category { KategorieId: string, Bezeichnung: string, Tiefe: number }
+
+const model = createODataV4Model({ serviceUrl: '/odata/planning/' })
+const { rows, loading, error, loadMore } = useODataList<Category>(model, '/Kategorien', {
+  $select: ['KategorieId', 'Bezeichnung', 'Tiefe'],
+  $orderby: 'Bezeichnung',
+  pageSize: 20,
+})
+</script>
+
+<template>
+  <p v-if="loading">
+    Loading…
+  </p>
+  <p v-else-if="error">
+    {{ error.message }}
+  </p>
+  <ul v-else>
+    <li v-for="row in rows" :key="row.KategorieId">
+      {{ row.Bezeichnung }} (level {{ row.Tiefe }})
+    </li>
+  </ul>
+  <button @click="loadMore()">
+    More
+  </button>
+</template>
+```
+
+Create the model once, outside the component or in a store, and share it.
+
+## API at a glance
+
+| Call                                                                        | Returns                                                                                               |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `createODataV4Model({ serviceUrl })` / `createODataV2Model({ serviceUrl })` | The model: metadata, caches, batch queue                                                              |
+| `useODataList(model, path, parameters)`                                     | `rows`, `contexts`, `loading`, `error`, `totalCount`, `loadMore()`, `refresh()`, `sort()`, `filter()` |
+| `useODataContext(model, path)`                                              | `object`, `context`, `loading`, `error`, `ready`, `refresh()` for one entity                          |
+| `useODataProperty(model, context, 'Name')`                                  | A property binding with `value`, `messages`, `valueState`, `valueStateText` and `setValue()`          |
+| `model.bindList` / `bindContext` / `bindProperty`                           | The UI5-style binding objects, for code outside components                                            |
+| `model.submitBatch(group)` / `resetChanges()`                               | Send or discard queued changes                                                                        |
+
+Filters use the familiar descriptor shape: `{ path, operator, value1, value2 }`, nested with `filters` and `and`.
+
+The full binding reference, including count modes, side effects, retry-after handling and canonical paths, is in the [component guide](https://github.com/etiiiR/ui5-vue-components-oss/blob/main/docs/guide.md#bind-an-odata-service).
+
+## Try it against a real service
+
+The components repository ships a small SAP CAP service with V4 and V2 endpoints, drafts and CSRF handling. Its OData stories use this package:
+
+```sh
+cd ui5-vue-components-oss
+pnpm cap:install && pnpm storybook
+```
+
+![How the packages fit together](docs/images/architecture.svg)
+
+## Development
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm pack
+pnpm typecheck && pnpm lint && pnpm test
+pnpm build && pnpm check:package
 ```
 
-The development install resolves Core to the tarball in `vendor/` through a local pnpm override. The packed driver declares `@ui5-vue/core` as a versioned peer dependency.
+The development install uses the `@ui5-vue/core` archive in `vendor/`. The published package declares it as a peer dependency.
 
 ## License
 
-Copyright 2026 Etienne Roulet. Licensed under the [Apache License, Version 2.0](LICENSE).
-
-Bundled third-party material keeps its own license. [NOTICE](NOTICE) lists each item, and [THIRDPARTY.md](THIRDPARTY.md) records where it came from and how it was changed.
+Copyright 2026 Etienne Roulet. Licensed under the [Apache License, Version 2.0](LICENSE). [NOTICE](NOTICE) and [THIRDPARTY.md](THIRDPARTY.md) list the third-party material, such as the Apache-2.0 OpenUI5 texts.
 
 ## Trademarks
 
-SAP, SAPUI5, OpenUI5, UI5, SAP Fiori and other SAP product names and logos are trademarks or registered trademarks of SAP SE (or an SAP affiliate company) in Germany and other countries. This project is not affiliated with, sponsored by, or endorsed by SAP SE. The Apache License does not grant permission to use SAP's trademarks.
+This is an independent open-source project. It is not affiliated with, sponsored by, or endorsed by SAP SE. SAP, SAPUI5, OpenUI5, UI5, SAP Fiori and other SAP product names and logos are trademarks or registered trademarks of SAP SE (or an SAP affiliate company) in Germany and other countries. They are used here only to describe compatibility.

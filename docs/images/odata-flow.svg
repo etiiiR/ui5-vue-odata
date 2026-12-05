@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="360" viewBox="0 0 880 360" role="img" aria-label="Request flow of @ui5-vue/odata" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+  <title>Request flow of @ui5-vue/odata</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b6b7b"/></marker>
+    <filter id="s" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#1b2a3a" flood-opacity=".12"/></filter>
+  </defs>
+  <rect width="880" height="360" rx="16" fill="#f7f9fb"/>
+  <text x="32" y="42" font-size="20" font-weight="700" fill="#35495e">From a Vue component to the OData service</text>
+  <g filter="url(#s)"><rect x="32" y="80" width="214" height="108" rx="12" fill="#fff" stroke="#c9d3dd" stroke-width="1.2"/></g>
+  <rect x="32" y="92" width="5" height="84" rx="2.5" fill="#42b883"/>
+  <text x="50" y="109" font-size="16" font-weight="700" fill="#35495e">Vue component</text>
+  <text x="50" y="132" font-size="13" fill="#5b6b7b">useODataList()</text><text x="50" y="150" font-size="13" fill="#5b6b7b">useODataContext()</text><text x="50" y="168" font-size="13" fill="#5b6b7b">useODataProperty()</text>
+  <g filter="url(#s)"><rect x="330" y="80" width="220" height="108" rx="12" fill="#fff" stroke="#0a6ed1" stroke-width="2.5"/></g>
+  <rect x="330" y="92" width="5" height="84" rx="2.5" fill="#0a6ed1"/>
+  <text x="348" y="109" font-size="16" font-weight="700" fill="#35495e">ODataV4Model / V2</text><rect x="438" y="70" width="98" height="20" rx="10" fill="#0a6ed1"/><text x="487" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">this package</text>
+  <text x="348" y="132" font-size="13" fill="#5b6b7b">metadata and types</text><text x="348" y="150" font-size="13" fill="#5b6b7b">bindings and caches</text><text x="348" y="168" font-size="13" fill="#5b6b7b">batch groups</text>
+  <g filter="url(#s)"><rect x="634" y="80" width="214" height="108" rx="12" fill="#fff" stroke="#c9d3dd" stroke-width="1.2"/></g>
+  <rect x="634" y="92" width="5" height="84" rx="2.5" fill="#e9730c"/>
+  <text x="652" y="109" font-size="16" font-weight="700" fill="#35495e">OData service</text>
+  <text x="652" y="132" font-size="13" fill="#5b6b7b">$metadata</text><text x="652" y="150" font-size="13" fill="#5b6b7b">$batch</text><text x="652" y="168" font-size="13" fill="#5b6b7b">entity sets, actions</text>
+  <path d="M246 118L328 118" stroke="#5b6b7b" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+  <text x="287" y="110" font-size="12" fill="#5b6b7b" text-anchor="middle">bind, read</text>
+  <path d="M328 152L248 152" stroke="#5b6b7b" stroke-width="1.6" fill="none" marker-end="url(#a)"/><text x="287" y="170" font-size="12" fill="#5b6b7b" text-anchor="middle">refs</text>
+  <path d="M550 118L632 118" stroke="#5b6b7b" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
+  <text x="591" y="110" font-size="12" fill="#5b6b7b" text-anchor="middle">requests</text>
+  <path d="M632 152L552 152" stroke="#5b6b7b" stroke-width="1.6" fill="none" marker-end="url(#a)"/><text x="591" y="170" font-size="12" fill="#5b6b7b" text-anchor="middle">data</text>
+  <rect x="32" y="222" width="264" height="46" rx="10" fill="#fff" stroke="#c9d3dd"/>
+  <circle cx="52" cy="245" r="5" fill="#0a6ed1"/>
+  <text x="66" y="242" font-size="13.5" font-weight="700" fill="#35495e">CSRF tokens</text>
+  <text x="66" y="259" font-size="12" fill="#5b6b7b">fetched on demand, retried on 403</text>
+  <rect x="308" y="222" width="264" height="46" rx="10" fill="#fff" stroke="#c9d3dd"/>
+  <circle cx="328" cy="245" r="5" fill="#0a6ed1"/>
+  <text x="342" y="242" font-size="13.5" font-weight="700" fill="#35495e">ETags</text>
+  <text x="342" y="259" font-size="12" fill="#5b6b7b">If-Match on every write</text>
+  <rect x="584" y="222" width="264" height="46" rx="10" fill="#fff" stroke="#c9d3dd"/>
+  <circle cx="604" cy="245" r="5" fill="#0a6ed1"/>
+  <text x="618" y="242" font-size="13.5" font-weight="700" fill="#35495e">$batch</text>
+  <text x="618" y="259" font-size="12" fill="#5b6b7b">grouped changes, named groups</text>
+  <rect x="32" y="280" width="264" height="46" rx="10" fill="#fff" stroke="#c9d3dd"/>
+  <circle cx="52" cy="303" r="5" fill="#0a6ed1"/>
+  <text x="66" y="300" font-size="13.5" font-weight="700" fill="#35495e">Drafts</text>
+  <text x="66" y="317" font-size="12" fill="#5b6b7b">edit, activate, discard</text>
+  <rect x="308" y="280" width="264" height="46" rx="10" fill="#fff" stroke="#c9d3dd"/>
+  <circle cx="328" cy="303" r="5" fill="#0a6ed1"/>
+  <text x="342" y="300" font-size="13.5" font-weight="700" fill="#35495e">Messages</text>
+  <text x="342" y="317" font-size="12" fill="#5b6b7b">server messages as field states</text>
+  <rect x="584" y="280" width="264" height="46" rx="10" fill="#fff" stroke="#c9d3dd"/>
+  <circle cx="604" cy="303" r="5" fill="#0a6ed1"/>
+  <text x="618" y="300" font-size="13.5" font-weight="700" fill="#35495e">Cancellation</text>
+  <text x="618" y="317" font-size="12" fill="#5b6b7b">reads stop with the component scope</text>
+
+</svg>

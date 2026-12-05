@@ -4,7 +4,7 @@ import process from 'node:process'
 
 const packageRoot = join(import.meta.dirname, '..')
 const manifest = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'))
-const requiredNotices = ['LICENSE', 'NOTICE', 'VITESSE-LICENSE.txt', 'OPENUI5-LICENSE.txt', 'THIRDPARTY.md']
+const requiredNotices = ['LICENSE', 'NOTICE', 'OPENUI5-LICENSE.txt', 'THIRDPARTY.md']
 if (manifest.name !== '@ui5-vue/odata')
   requiredNotices.push('UNICODE-LICENSE.txt')
 if (manifest.name === '@ui5-vue/components')

@@ -1,0 +1,75 @@
+{
+  "name": "@ui5-vue/odata",
+  "type": "module",
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.30.2",
+  "description": "OData V2 and V4 models for Vue 3 with UI5-compatible semantics: batch, ETags, drafts, CSRF and messages.",
+  "author": "Etienne Roulet",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/etiiiR/ui5-vue-odata-oss#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/etiiiR/ui5-vue-odata-oss.git"
+  },
+  "bugs": {
+    "url": "https://github.com/etiiiR/ui5-vue-odata-oss/issues"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "import": "./dist/*.js",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "LICENSE",
+    "NOTICE",
+    "OPENUI5-LICENSE.txt",
+    "README.md",
+    "THIRDPARTY.md",
+    "VITESSE-LICENSE.txt",
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "build": "vite build && vue-tsc -p tsconfig.declarations.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit",
+    "check:package": "node scripts/check-package.mjs"
+  },
+  "peerDependencies": {
+    "@ui5-vue/core": "^0.1.0",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "catalog:dev",
+    "@types/node": "26.6.4",
+    "@unocss/eslint-config": "catalog:build",
+    "eslint": "catalog:dev",
+    "eslint-plugin-format": "catalog:dev",
+    "jsdom": "catalog:dev",
+    "typescript": "catalog:dev",
+    "unocss": "catalog:build",
+    "vite": "catalog:build",
+    "vitest": "catalog:dev",
+    "vue": "catalog:frontend",
+    "vue-tsc": "catalog:dev",
+    "yaml": "2.9.1"
+  }
+}

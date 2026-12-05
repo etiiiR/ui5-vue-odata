@@ -1,0 +1,44 @@
+.DS_Store
+.vite-ssg-dist
+.vite-ssg-temp
+*.local
+dist
+dist-ssr
+/packages/ui5-vue/dist
+/.storybook-static
+*.tgz
+node_modules
+.idea/
+*.log
+cypress/downloads
+cypress/screenshots
+public/assets/fonts
+storybook-static
+.tmp*
+*.tmp*
+
+# Local verification output and tool caches
+/.grid-table-verify-profile/
+/.pnpm-store/
+/.tmp-*/
+
+# Generated screenshots at the repository root
+/tmp-*.png
+/.grid-table-verify.png
+
+# Local database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Downloaded SAP reference font files
+/references/sapui5/*/resources/sap/ui/core/themes/*/fonts/*.woff2
+src/components.d.ts
+
+# Reference UI5 app (own git repo, node_modules)
+allocation_manager_reference/
+
+.env
+.env.*
+!.env.example
+!vendor/*.tgz

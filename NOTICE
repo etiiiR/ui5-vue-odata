@@ -1,0 +1,31 @@
+@ui5-vue/odata
+Copyright 2026 Etienne Roulet
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE),
+except for the third-party material listed below, which keeps its own license.
+
+Third-party material
+
+- OpenUI5 1.153.0
+  Copyright (c) 2009-2026 SAP SE or an SAP affiliate company.
+  Licensed under the Apache License, Version 2.0. See OPENUI5-LICENSE.txt.
+  Used for: theme stylesheets, icon fonts and images, resource-bundle texts,
+  sample data, and public control metadata (API names, defaults). Bundled
+  OpenUI5 files keep their original copyright headers. Modifications are
+  described in THIRDPARTY.md.
+
+- Vitesse project template
+  Copyright (c) 2020-PRESENT Anthony Fu.
+  Licensed under the MIT License. See VITESSE-LICENSE.txt.
+
+THIRDPARTY.md has the full provenance of each item.
+
+Trademark notice
+
+SAP, SAPUI5, OpenUI5, UI5, SAP Fiori, SAP Business Technology Platform and other
+SAP product and service names and logos are trademarks or registered trademarks
+of SAP SE (or an SAP affiliate company) in Germany and other countries. This
+project is an independent open-source project. It is not affiliated with,
+sponsored by, or endorsed by SAP SE. SAP names are used only to describe
+compatibility with SAP technologies. The Apache License does not grant
+permission to use SAP's trademarks (Apache-2.0, section 6).

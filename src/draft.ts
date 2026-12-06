@@ -7,6 +7,7 @@ export interface ODataDraftActions {
   activate?: string
   discard?: string
   prepare?: string
+  share?: string
 }
 
 export interface ODataEntityKeyProperty {
@@ -64,15 +65,40 @@ export interface ODataDraftNewActionOptions extends ODataDraftCreateOptions, ODa
 
 export type ODataDraftAction = 'edit' | 'activate' | 'discard' | 'prepare'
 
+export type ODataDraftMode = 'draft' | 'collaborative' | 'local'
+
+export interface ODataDraftShareUser {
+  UserID: string
+  UserAccessRole: string
+}
+
+export interface ODataDraftShareOptions {
+  Users: readonly ODataDraftShareUser[]
+  ShareAll?: boolean
+  IsDeltaUpdate?: boolean
+}
+
+/** Bound actions that acquire and release an active-object lock using X-Edit-Lock. */
+export interface ODataLocalEditLock {
+  acquireAction: string
+  releaseAction: string
+}
+
 export interface ODataDraftSessionOptions extends ODataDraftOperationOptions {
   /** The group for property updates. Lifecycle action requests use groupId separately. */
   updateGroupId?: string
+  /** V4 editing strategy. Defaults to the existing server draft flow. */
+  mode?: ODataDraftMode
+  /** A user/tenant namespace for local edits on services shared by multiple accounts. */
+  localStorageScope?: string
+  /** Backend lock actions for saving local changes directly to active entities. */
+  localLock?: ODataLocalEditLock
 }
 
 export interface ODataDraftOperationOptions extends ODataOperationOptions {
   /** Use the draft entity DELETE endpoint on services such as SAP CAP. */
   discardMethod?: 'DELETE'
-  actions?: Partial<Pick<ODataDraftActions, ODataDraftAction>>
+  actions?: Partial<ODataDraftActions>
   preserveChanges?: boolean
   sideEffectsQualifier?: string
 }
@@ -305,6 +331,9 @@ export function parseODataDraftActions(metadataXml: string, entitySetName: strin
   const newAction = resolveNewAction(propertyValue(record, 'NewAction'))
   if (newAction)
     result.newAction = newAction
+  const share = resolveAction(propertyValue(record, 'ShareAction'), [])
+  if (share)
+    result.share = share
   return result
 }
 

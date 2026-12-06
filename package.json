@@ -1,7 +1,7 @@
 {
   "name": "@ui5-vue/odata",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "packageManager": "pnpm@10.30.2",
   "description": "OData V2 and V4 models for Vue 3 with UI5-compatible semantics: batch, ETags, drafts, CSRF and messages.",
   "author": "Etienne Roulet",

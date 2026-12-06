@@ -17,6 +17,7 @@ export interface ODataDraftEditor<T extends ODataEntity = ODataEntity> {
   edit: (options?: ODataDraftOperationOptions) => Promise<ODataDraftSessionState>
   prepare: (options?: ODataDraftOperationOptions) => Promise<ODataDraftSessionState>
   activate: (options?: ODataDraftOperationOptions) => Promise<ODataDraftSessionState>
+  share?: ODataDraftSession<T>['share']
   discard: (options?: ODataDraftOperationOptions) => Promise<ODataDraftSessionState>
   submitDraftChanges: () => Promise<void>
 }
@@ -49,7 +50,7 @@ export function useODataDraftEditor<T extends ODataEntity>(
       sentDraftWrite = false
   })
   const indicator = computed(() => {
-    if (session.state.value !== 'editing' || error.value)
+    if (session.mode === 'local' || session.state.value !== 'editing' || error.value)
       return 'Clear'
     if (busy.value || (session.pending.value && !batch.state.value.queued))
       return 'Saving'
@@ -78,6 +79,7 @@ export function useODataDraftEditor<T extends ODataEntity>(
     prepare: session.prepare,
     activate: session.activate,
     discard: session.discard,
+    share: session.share,
     submitDraftChanges,
   }
 }

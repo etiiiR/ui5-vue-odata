@@ -1,12 +1,13 @@
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
-import type { ODataDraftAction, ODataDraftActions, ODataDraftCreateOptions, ODataDraftNewActionDefaultOptions, ODataDraftNewActionMetadata, ODataDraftNewActionOptions, ODataDraftOperationOptions, ODataDraftSessionOptions, ODataEntityKeyProperty } from './draft'
-import type { ODataBindingMode, ODataContext, ODataEntity, ODataListParameters, ODataMessageKeyProperty, ODataModelOptions, ODataPropertyBinding, ODataPropertyBindingParameters, ODataProtocolVersion, ODataSideEffectPathExpression } from './model'
+import type { ODataDraftAction, ODataDraftActions, ODataDraftCreateOptions, ODataDraftNewActionDefaultOptions, ODataDraftNewActionMetadata, ODataDraftNewActionOptions, ODataDraftOperationOptions, ODataDraftSessionOptions, ODataDraftShareOptions, ODataEntityKeyProperty } from './draft'
+import type { ODataBindingMode, ODataContext, ODataEntity, ODataListParameters, ODataMessageKeyProperty, ODataModelOptions, ODataPropertyBindingParameters, ODataProtocolVersion, ODataSideEffectPathExpression } from './model'
 import type { ODataBoundActionDefaultValuesOptions } from './operations'
 import type { ODataV4AnnotationDocument } from './v4MetaModel'
 import { computed, getCurrentScope, onScopeDispose, reactive, ref, shallowRef } from 'vue'
 import { getBoundCollectionPath, getTransientContextCollectionPath } from './contextInternals'
 import { buildODataDraftEntityPath, parseODataDraftActions, parseODataDraftNewActionMetadata, parseODataEntityKeyProperties, resolveODataDraftNewActionParameters, withDraftActiveState } from './draft'
-import { ODataModel, ODataRequestError, validateODataV4GroupId } from './model'
+import { createODataLocalEdits } from './localEdits'
+import { ODataModel, ODataPropertyBinding, ODataRequestError, validateODataV4GroupId } from './model'
 import { formatODataV4FunctionLiteral, mergeODataActionDefaultValues, parseODataBoundActionDefaultValues } from './operations'
 import { getODataV4MetaPath } from './v4Metadata'
 import { ODataV4MetaModel } from './v4MetaModel'
@@ -118,6 +119,7 @@ function isValidHeaderValue(value: unknown): value is string {
 }
 
 export interface ODataDraftSession<T extends ODataEntity = ODataEntity> {
+  readonly mode?: ODataDraftSessionOptions['mode']
   readonly context: ShallowRef<ODataContext<T> | undefined>
   readonly state: Readonly<Ref<ODataDraftSessionState>>
   readonly loading: Readonly<Ref<boolean>>
@@ -137,6 +139,7 @@ export interface ODataDraftSession<T extends ODataEntity = ODataEntity> {
   activate: (options?: ODataDraftOperationOptions) => Promise<ODataDraftSessionState>
   discard: (options?: ODataDraftOperationOptions) => Promise<ODataDraftSessionState>
   takeover: (options?: ODataDraftOperationOptions) => Promise<ODataDraftSessionState>
+  share?: (parameters: ODataDraftShareOptions, options?: ODataDraftOperationOptions) => Promise<ODataDraftSessionState>
 }
 
 interface ODataDraftSessionModel {
@@ -204,25 +207,34 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
   entitySet: string,
   options: ODataDraftSessionOptions = {},
 ): ODataDraftSession<T> {
+  const mode = options.mode ?? 'draft'
+  if (mode !== 'draft' && !(model instanceof ODataV4Model))
+    throw new TypeError('Local and collaborative editing are available for OData V4 only.')
+  const local = mode === 'local' && model instanceof ODataV4Model
+    ? createODataLocalEdits(model, initialContext, options.localLock, options.localStorageScope)
+    : undefined
   const context = shallowRef<ODataContext<T> | undefined>(initialContext)
   const initialActiveState = initialContext.getProperty<boolean | undefined>('IsActiveEntity')
   const state = ref<ODataDraftSessionState>(initialActiveState === true ? 'active' : initialActiveState === false ? 'editing' : 'idle')
   const loading = ref(false)
   const error = shallowRef<Error>()
   const lockedBy = ref<string>()
-  const hasDraft = computed(() => state.value === 'editing' || state.value === 'locked')
-  const isOwnDraft = computed(() => state.value === 'editing' ? true : state.value === 'locked' ? false : undefined)
+  const hasDraft = computed(() => !local && (state.value === 'editing' || state.value === 'locked'))
+  const isOwnDraft = computed(() => local ? undefined : state.value === 'editing' ? true : state.value === 'locked' ? false : undefined)
   const isActive = computed(() => state.value === 'active' || state.value === 'discarded')
   const propertyBindings = shallowRef(new Set<ODataPropertyBinding<unknown>>())
   const fields = new Map<string, Map<string, DraftFieldState>>()
   let discarding = false
-  const pending = computed(() => [...propertyBindings.value].some(binding => binding.pending.value))
+  let savingLocal = false
+  let localTargets = new WeakMap<ODataContext, ODataContext>()
+  const pending = computed(() => local?.pending.value || [...propertyBindings.value].some(binding => binding.pending.value))
   const saveError = computed(() => [...propertyBindings.value]
     .map(binding => binding.error.value ?? binding.validationError.value)
     .find((value): value is Error => value !== undefined))
 
   function disposePropertyBindings() {
     fields.clear()
+    localTargets = new WeakMap()
     for (const binding of propertyBindings.value)
       binding.destroy()
     propertyBindings.value = new Set()
@@ -232,7 +244,7 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
     onScopeDispose(disposePropertyBindings)
 
   function mergedOptions(overrides?: ODataDraftOperationOptions): ODataDraftOperationOptions {
-    const { updateGroupId: _updateGroupId, ...operations } = options
+    const { updateGroupId: _updateGroupId, mode: _mode, localStorageScope: _localStorageScope, localLock: _localLock, ...operations } = options
     const etag = context.value?.getProperty<string>('@odata.etag') ?? context.value?.getProperty<string>('__metadata/etag')
     return {
       ...operations,
@@ -262,7 +274,9 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
       await Promise.all([...registered].map(binding => binding.waitForInputs()))
     } while (registered !== propertyBindings.value)
     const bindings = [...registered].filter(binding => !binding.isDestroyed())
-    const invalid = bindings.map(binding => binding.validationError.value).find(error => error !== undefined)
+    const invalid = bindings
+      .map(binding => binding.validationError.value ?? (local ? binding.error.value : undefined))
+      .find(error => error !== undefined)
     if (invalid)
       throw invalid
     await Promise.all(bindings.map(binding => binding.flush()))
@@ -283,15 +297,20 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
 
   function writableDraftContext(target?: ODataContext): ODataContext {
     const current = requireState('editing')
-    const context = target ?? current
+    const context = target === initialContext ? current : target ?? current
     if (context !== current) {
       const prefix = `${current.getPath().replace(/^\/+|\/+$/g, '')}/`
       const collection = getBoundCollectionPath(context)
       const belongsToDraft = [context.getPath(), collection].some(path => path?.replace(/^\/+/, '').startsWith(prefix))
       if (context.getModel() !== current.getModel() || !belongsToDraft
         || (!context.isAddressable && context.isTransient() !== true)
-        || context.getProperty('IsActiveEntity') === true) {
+        || (local ? context.isTransient() === true || context.getProperty('IsActiveEntity') === false : context.getProperty('IsActiveEntity') === true)) {
         throw new TypeError('The field context must belong to the current draft and be writable.')
+      }
+      if (local) {
+        const overlay = localTargets.get(context) ?? local.overlay(context)
+        localTargets.set(context, overlay)
+        return overlay
       }
     }
     return context
@@ -299,11 +318,18 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
 
   function bindProperty<TValue = unknown>(path: string, bindingOptions: ODataPropertyBindingParameters = {}, target?: ODataContext) {
     const context = writableDraftContext(target)
-    const binding = model.bindProperty<TValue>(path, context, {
+    const parameters = {
       useContextEtag: context.getModel()?.version === '4.0',
       ...bindingOptions,
       groupId: bindingOptions.groupId ?? options.updateGroupId ?? model.defaultUpdateGroupId,
-    })
+    }
+    const binding = local && model instanceof ODataV4Model
+      ? new ODataPropertyBinding<TValue>(model, context, path.replace(/^\/+/, ''), parameters, (target, property, value) => {
+          if (savingLocal || discarding)
+            throw new Error('An OData edit operation is already in progress.')
+          local.write(target, property, value)
+        })
+      : model.bindProperty<TValue>(path, context, parameters)
     if (discarding)
       binding.beginDraftDiscard()
     propertyBindings.value = new Set([...propertyBindings.value, binding as ODataPropertyBinding<unknown>])
@@ -314,7 +340,7 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
     const entity = writableDraftContext(target)
     const entityPath = entity.getPath().replace(/^\/+|\/+$/g, '')
     const properties = fields.get(entityPath) ?? new Map<string, DraftFieldState>()
-    const entry = properties.get(path) ?? { binding: bindProperty(path, { mode: 'TwoWay' }, entity), context: entity, users: 0, commits: 0 }
+    const entry = properties.get(path) ?? { binding: bindProperty(path, { mode: 'TwoWay' }, target), context: entity, users: 0, commits: 0 }
     // A refreshed list provides new contexts for the same rows. Keep the binding
     // and its original ETag while there is a pending edit or an error to resolve.
     entry.context = entity
@@ -442,7 +468,31 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
     }
   }
 
+  async function runLocal(run: () => Promise<void> | void) {
+    if (loading.value)
+      throw new TypeError('An OData edit operation is already in progress.')
+    loading.value = true
+    error.value = undefined
+    lockedBy.value = undefined
+    try {
+      await run()
+      return state.value
+    }
+    catch (cause) {
+      const failure = cause instanceof Error ? cause : new Error(String(cause))
+      error.value = failure
+      if (failure instanceof ODataRequestError && (failure.status === 409 || failure.status === 423))
+        lockedBy.value = draftLockOwner(initialContext.getObject(), failure)
+      throw failure
+    }
+    finally {
+      savingLocal = false
+      loading.value = false
+    }
+  }
+
   return {
+    mode,
     context,
     state,
     loading,
@@ -457,6 +507,13 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
     bindProperty,
     acquireProperty,
     edit(operationOptions) {
+      if (local) {
+        requireState('active', 'idle', 'discarded')
+        return runLocal(() => {
+          context.value = local.start()
+          state.value = 'editing'
+        })
+      }
       // A lock-expired draft can be resumed by its original owner through EditAction with PreserveChanges=true.
       requireState('idle', 'active', 'locked')
       return runAction(
@@ -467,6 +524,8 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
     },
     prepare(operationOptions) {
       requireState('editing')
+      if (local)
+        return runLocal(flushProperties)
       return runAction(
         path => model.prepareDraft<T>(path, entitySet, mergedOptions(operationOptions)),
         'editing',
@@ -475,7 +534,28 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
       )
     },
     activate(operationOptions) {
-      requireState('editing')
+      const current = requireState('editing')
+      if (local) {
+        return runLocal(() => local.withSaveLock(async () => {
+          await flushProperties()
+          savingLocal = true
+          const changed = local.pending.value
+          const { entity, releaseError } = await local.save(mergedOptions(operationOptions))
+          if (entity) {
+            initialContext.object.value = entity
+          }
+          else if (changed) {
+            const { '@odata.etag': _etag, ...updated } = current.getObject<T>()
+            initialContext.object.value = updated as T
+          }
+          disposePropertyBindings()
+          context.value = initialContext
+          state.value = 'active'
+          local.clear()
+          if (releaseError)
+            throw releaseError
+        }))
+      }
       return runAction(
         path => model.activateDraft<T>(path, entitySet, mergedOptions(operationOptions)),
         'active',
@@ -484,6 +564,16 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
     },
     async discard(operationOptions) {
       requireState('editing')
+      if (local) {
+        return runLocal(async () => {
+          savingLocal = true
+          await local.releaseLock()
+          local.clear()
+          disposePropertyBindings()
+          context.value = initialContext
+          state.value = 'discarded'
+        })
+      }
       const result = await runAction(
         path => model.discardDraft(path, entitySet, mergedOptions(operationOptions)).then(() => undefined),
         'discarded',
@@ -492,6 +582,14 @@ export function useODataDraftSessionForModel<T extends ODataEntity>(
         context.value = undefined
       return result
     },
+    share: mode === 'collaborative' && model instanceof ODataV4Model
+      ? (parameters, operationOptions) => {
+          requireState('editing')
+          return runAction(async (path) => {
+            await model.shareDraft(path, entitySet, parameters, mergedOptions(operationOptions))
+          }, 'editing', undefined, true)
+        }
+      : undefined,
     takeover(operationOptions) {
       requireState('locked')
       return runAction(
@@ -1279,11 +1377,26 @@ export class ODataV4Model extends ODataModel {
     return this.executeAction<T>(`${withDraftActiveState(entityPath, true)}/${action}`, { PreserveChanges: preserveChanges }, this.draftRequestOptions(requestOptions))
   }
 
+  /** Share the current V4 draft with the users specified by the application. */
+  async shareDraft(entityPath: string, entitySet: string, parameters: ODataDraftShareOptions, options: ODataDraftOperationOptions = {}): Promise<void> {
+    const action = await this.resolveDraftAction(entitySet, 'share', options.actions)
+    await this.executeAction(`${withDraftActiveState(entityPath, false)}/${action}`, {
+      ShareAll: false,
+      IsDeltaUpdate: true,
+      ...parameters,
+    }, this.draftRequestOptions(options))
+  }
+
   /** Activate (publish) the current draft entity. */
   async activateDraft<T extends ODataEntity>(entityPath: string, entitySet: string, options: ODataDraftOperationOptions = {}): Promise<T | undefined> {
     const action = await this.resolveDraftAction(entitySet, 'activate', options.actions)
     const { sideEffectsQualifier = '', ...requestOptions } = options
     return this.executeAction<T>(`${withDraftActiveState(entityPath, false)}/${action}`, { SideEffectsQualifier: sideEffectsQualifier }, this.draftRequestOptions(requestOptions))
+  }
+
+  /** @internal */
+  refreshAfterLocalSave(path: string): Promise<void> {
+    return this.refreshAffectedBindings(path)
   }
 
   /** Discard the current draft and return to its last active representation. */
@@ -1303,7 +1416,7 @@ export class ODataV4Model extends ODataModel {
     return this.executeAction<T>(`${withDraftActiveState(entityPath, false)}/${action}`, { SideEffectsQualifier: sideEffectsQualifier }, this.draftRequestOptions(requestOptions))
   }
 
-  private async resolveDraftAction(entitySet: string, kind: ODataDraftAction, overrides?: Partial<ODataDraftActions>): Promise<string> {
+  private async resolveDraftAction(entitySet: string, kind: ODataDraftAction | 'share', overrides?: Partial<ODataDraftActions>): Promise<string> {
     const action = overrides?.[kind] ?? (await this.getDraftActions(entitySet))?.[kind]
     if (!action)
       throw new Error(`No OData V4 draft ${kind} action is configured or declared for entity set "${entitySet}".`)

@@ -2,6 +2,7 @@ import type { ODataBatchEventRequest, ODataContextBindingEvent, ODataCreateActiv
 import { describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, shallowRef, watchEffect } from 'vue'
 import { createODataV2Model, createODataV4Model, getODataV4MetaPath, ODataBatchResetError, ODataContext, ODataRequestError, ODataV2CountModes, useODataBatchGroup, useODataContext, useODataDraftEditor, useODataDraftNewAction, useODataDraftSession, useODataList, useODataMessages, useODataProperty, useODataV2DraftSession } from '../../src'
+import { rememberBoundCollectionPath } from '../../src/contextInternals'
 import { parseODataBoundActionDefaultValues } from '../../src/operations'
 import { getODataV4PathReductions } from '../../src/v4Metadata'
 
@@ -4962,6 +4963,176 @@ describe('vue OData models', () => {
     ])
     expect(JSON.parse(String(actions[0]?.init.body))).toEqual({ PreserveChanges: true })
     expect(JSON.parse(String(actions[1]?.init.body))).toEqual({ PreserveChanges: false })
+  })
+
+  const localLock = { acquireAction: 'com.example.Lock', releaseAction: 'com.example.Unlock' }
+
+  it('restores local fields and saves root and child changes in one active changeset under a lock', async () => {
+    const requests: { path: string, method?: string, body: string, etag: string | null, token: string | null }[] = []
+    const model = createODataV4Model({
+      serviceUrl: 'https://example.test/local-edits/',
+      csrfToken: 'draft-token',
+      fetch: async (input, init) => {
+        const path = new URL(String(input)).pathname.replace('/local-edits/', '')
+        if (path === '$metadata')
+          return new Response(draftMetadata)
+        const headers = new Headers(init?.headers)
+        requests.push({ path, method: init?.method, body: String(init?.body), etag: headers.get('If-Match'), token: headers.get('X-Edit-Lock') })
+        if (path === '$batch')
+          return multiChangeSetBatchResponse([2])
+        if (init?.method === 'GET')
+          return Response.json({ 'ID': 7, 'IsActiveEntity': true, 'Name': 'Local', '@odata.etag': '"active-2"' })
+        return new Response(null, { status: 204 })
+      },
+    })
+    const path = '/Products(ID=7,IsActiveEntity=true)'
+    const active = model.createContext(path, { 'ID': 7, 'IsActiveEntity': true, 'Name': 'Original', '@odata.etag': '"active-1"' })
+    const child = model.createContext('/Items(ID=1,IsActiveEntity=true)', { 'Amount': 1, 'IsActiveEntity': true, '@odata.etag': '"child-1"' })
+    rememberBoundCollectionPath(child, `${path}/Items`)
+    const options = { mode: 'local', localStorageScope: 'test-user', localLock } as const
+    const first = useODataDraftEditor(model, active, 'Products', options)
+    await first.edit()
+    const firstField = first.session.bindProperty<string>('Name')
+    await firstField.setValue('Local')
+    await first.session.bindProperty<number>('Amount', {}, child).setValue(2)
+    firstField.destroy()
+    expect(first.session.hasDraft.value).toBe(false)
+    expect(active.getProperty('Name')).toBe('Original')
+    expect(child.getProperty('Amount')).toBe(1)
+    expect(requests).toEqual([])
+
+    const reopened = model.createContext(path, { ...active.getObject<ODataEntity>(), '@odata.etag': '"read-again"' })
+    const second = useODataDraftEditor(model, reopened, 'Products', options)
+    await second.edit()
+    expect(second.session.pending.value).toBe(true)
+    expect(second.session.context.value?.getProperty('Name')).toBe('Local')
+    expect(second.session.acquireProperty!('Amount', child).binding.value.value).toBe(2)
+    await second.submitDraftChanges()
+    expect(requests).toEqual([])
+    expect(await second.activate()).toBe('active')
+    expect(second.session.pending.value).toBe(false)
+    expect(reopened.getProperty('Name')).toBe('Local')
+    const [acquire, batch, release] = requests
+    expect(acquire?.token).toBeTruthy()
+    expect(requests).toMatchObject([
+      { path: 'Products(ID=7,IsActiveEntity=true)/com.example.Lock', method: 'POST', etag: '"active-1"' },
+      { path: '$batch', method: 'POST' },
+      { path: 'Products(ID=7,IsActiveEntity=true)/com.example.Unlock', method: 'POST', token: acquire?.token, etag: '*' },
+      { path: 'Products(ID=7,IsActiveEntity=true)', method: 'GET' },
+    ])
+    expect(batch?.body).toContain('PATCH Products(ID=7,IsActiveEntity=true)')
+    expect(batch?.body).toContain('PATCH Items(ID=1,IsActiveEntity=true)')
+    expect(batch?.body).toContain('{"Name":"Local"}')
+    expect(batch?.body).toContain('{"Amount":2}')
+    expect(batch?.body.toLowerCase()).toContain('if-match: "child-1"')
+    expect(batch?.body.toLowerCase()).toContain(`x-edit-lock: ${acquire?.token}`)
+    expect(release?.token).toBe(acquire?.token)
+    await second.edit()
+    expect(second.session.pending.value).toBe(false)
+  })
+
+  it('retains browser changes on lock conflicts and releases a save lock after a failed active PATCH', async () => {
+    const requests: string[] = []
+    let conflict = true
+    const model = createODataV4Model({
+      serviceUrl: 'https://example.test/local-retry/',
+      csrfToken: 'draft-token',
+      fetch: async (input, init) => {
+        const path = new URL(String(input)).pathname.replace('/local-retry/', '')
+        if (path === '$metadata')
+          return new Response(draftMetadata)
+        requests.push(`${init?.method} ${path}`)
+        if (path.endsWith('.Lock') && conflict)
+          return Response.json({ error: { message: 'Locked by alice' } }, { status: 423 })
+        if (init?.method === 'PATCH')
+          return Response.json({ error: { message: 'Check the name' } }, { status: 400 })
+        return new Response(null, { status: 204 })
+      },
+    })
+    // A service without draft support has no IsActiveEntity key.
+    const context = model.createContext('/Products(7)', { Name: 'Original' })
+    const session = useODataDraftSession(model, context, 'Products', { mode: 'local', localLock })
+    await session.edit()
+    await session.bindProperty<string>('Name').setValue('Local')
+    await expect(session.activate()).rejects.toMatchObject({ status: 423 })
+    expect(requests).toEqual(['POST Products(7)/com.example.Lock'])
+    expect(session.lockedBy.value).toBe('alice')
+    expect(session.state.value).toBe('editing')
+    expect(session.pending.value).toBe(true)
+
+    conflict = false
+    requests.length = 0
+    await expect(session.activate()).rejects.toMatchObject({ status: 400 })
+    expect(requests).toEqual([
+      'POST Products(7)/com.example.Lock',
+      'PATCH Products(7)',
+      'POST Products(7)/com.example.Unlock',
+    ])
+    expect(session.context.value?.getProperty('Name')).toBe('Local')
+    requests.length = 0
+    expect(await session.discard()).toBe('discarded')
+    await session.edit()
+    expect(session.context.value?.getProperty('Name')).toBe('Original')
+    expect(session.pending.value).toBe(false)
+    expect(requests).toEqual([])
+  })
+
+  it('reports a failed unlock after saving without replaying committed edits', async () => {
+    let unlockAttempts = 0
+    const paths: string[] = []
+    const model = createODataV4Model({
+      serviceUrl: 'https://example.test/local-unlock/',
+      csrfToken: 'draft-token',
+      fetch: async (input, init) => {
+        const path = new URL(String(input)).pathname
+        if (path.endsWith('/$metadata'))
+          return new Response(draftMetadata)
+        paths.push(`${init?.method} ${path}`)
+        if (path.endsWith('.Unlock') && ++unlockAttempts === 1)
+          return Response.json({ error: { message: 'Try again' } }, { status: 503 })
+        if (init?.method === 'GET')
+          return Response.json({ Name: 'Saved' })
+        return new Response(null, { status: 204 })
+      },
+    })
+    const session = useODataDraftSession(model, model.createContext('/Products(7)', { Name: 'Original' }), 'Products', { mode: 'local', localLock })
+    await session.edit()
+    await session.bindProperty<string>('Name').setValue('Saved')
+    await expect(session.activate()).rejects.toThrow('Changes were saved')
+    expect(session.pending.value).toBe(false)
+    expect(session.state.value).toBe('active')
+    await session.edit()
+    expect(await session.activate()).toBe('active')
+    expect(unlockAttempts).toBe(2)
+    expect(paths.filter(path => path.startsWith('PATCH'))).toEqual(['PATCH /local-unlock/Products(7)'])
+  })
+
+  it('only exposes draft sharing in collaborative mode and resolves the declared ShareAction', async () => {
+    const metadata = draftMetadata
+      .replace('<edm:Action Name="Prepare"', '<edm:Action Name="Share" IsBound="true"><edm:Parameter Name="bindingParameter" Type="Example.Product" /></edm:Action><edm:Action Name="Prepare"')
+      .replace('<edm:PropertyValue Property="EditAction"', '<edm:PropertyValue Property="ShareAction" String="Example.Share" /><edm:PropertyValue Property="EditAction"')
+    const requests: { path: string, body: unknown }[] = []
+    const model = createODataV4Model({
+      serviceUrl: 'https://example.test/collaborative/',
+      csrfToken: 'draft-token',
+      fetch: async (input, init) => {
+        const path = new URL(String(input)).pathname
+        if (path.endsWith('/$metadata'))
+          return new Response(metadata)
+        requests.push({ path, body: JSON.parse(String(init?.body)) })
+        return new Response(null, { status: 204 })
+      },
+    })
+    const context = model.createContext('/Products(ID=7,IsActiveEntity=false)', { IsActiveEntity: false })
+    expect(useODataDraftEditor(model, context, 'Products').share).toBeUndefined()
+    const editor = useODataDraftEditor(model, context, 'Products', { mode: 'collaborative' })
+    expect(requests).toEqual([])
+    const users = [{ UserID: 'bob', UserAccessRole: 'O' }]
+    expect(await editor.share?.({ Users: users })).toBe('editing')
+    expect(requests).toEqual([{
+      path: '/collaborative/Products(ID=7,IsActiveEntity=false)/com.example.Share',
+      body: { Users: users, ShareAll: false, IsDeltaUpdate: true },
+    }])
   })
 
   it('tracks and resets only the requested group and rolls back optimistic draft fields', async () => {

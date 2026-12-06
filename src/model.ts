@@ -3118,6 +3118,7 @@ export class ODataPropertyBinding<TValue = unknown> implements ODataRequestState
     context: ODataContext,
     readonly path: string,
     private readonly options: ODataPropertyBindingParameters = {},
+    private readonly writeLocalValue?: (context: ODataContext, path: string, value: TValue) => void,
   ) {
     this.contextValue = shallowRef(context)
     this.modeValue = shallowRef(options.mode ?? model.getDefaultBindingMode())
@@ -3405,6 +3406,19 @@ export class ODataPropertyBinding<TValue = unknown> implements ODataRequestState
     const previousValue = context.getProperty<TValue>(this.path)
     if (Object.is(previousValue, value))
       return Promise.resolve()
+
+    if (this.writeLocalValue) {
+      try {
+        this.writeLocalValue(context, this.path, value)
+        this.error.value = undefined
+        return Promise.resolve()
+      }
+      catch (cause) {
+        const error = cause instanceof Error ? cause : new Error(String(cause))
+        this.error.value = error
+        return Promise.reject(error)
+      }
+    }
 
     context.setProperty(this.path, value)
     if (this.context === context)

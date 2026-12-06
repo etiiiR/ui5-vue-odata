@@ -88,6 +88,36 @@ Filters use the familiar descriptor shape: `{ path, operator, value1, value2 }`,
 
 The full binding reference, including count modes, side effects, retry-after handling and canonical paths, is in the [component guide](https://github.com/etiiiR/ui5-vue-components/blob/main/docs/guide.md#bind-an-odata-service).
 
+## V4 editing modes
+
+Pass `mode` to `useODataDraftEditor` or `useODataDraftSession`. Existing callers default to `'draft'`, which acquires the backend lock on Edit and writes changes to the server draft.
+
+```ts
+const editor = useODataDraftEditor(model, activeContext, 'Products', {
+  mode: 'local',
+  localStorageScope: accountId,
+  localLock: { acquireAction: 'ProductsService.AcquireEditLock', releaseAction: 'ProductsService.ReleaseEditLock' },
+})
+```
+
+In `'local'` mode, Edit opens a local copy of an existing active object. Fields bound through the session write their changes to browser `localStorage`, including fields on existing child rows. Opening Edit again restores those values. Use an account and tenant identifier as the storage scope when they share a browser and service URL. Cancel clears the local changes.
+
+Save calls the configured bound acquire action on the active root, sends PATCH requests directly to the active entities, and calls the release action. Changes to multiple entities share one atomic OData changeset. Local mode never creates, activates, or discards a server draft. It keeps the browser copy if the write fails and attempts to release the lock even when the save is cancelled.
+
+The two actions receive the same client-generated `X-Edit-Lock` token as the PATCH requests. The backend must enforce the lock across conflicting writes, bind it to the authenticated user and object, and make release safe to retry. It should expire abandoned locks and enforce the original ETags where provided. The CAP demo includes a two-minute lock for **Local changes** in its single-process service.
+
+Use `mode: 'collaborative'` to opt in to sharing on a V4 service that exposes a [DraftRoot ShareAction](https://sap.github.io/odata-vocabularies/vocabularies/Common.html#DraftRootType). The app supplies the selected users and their service-defined access roles.
+
+```ts
+const editor = useODataDraftEditor(model, context, 'Products', { mode: 'collaborative' })
+await editor.edit()
+if (editor.session.state.value === 'editing') {
+  await editor.share?.({ Users: selectedUsers })
+}
+```
+
+The service manages participation and authorization. Use your normal context or side-effect refresh flow to load updates from other participants.
+
 ## Try it against a real service
 
 The components repository ships a small SAP CAP service with V4 and V2 endpoints, drafts and CSRF handling. Its OData stories use this package:

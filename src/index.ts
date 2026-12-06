@@ -6,7 +6,7 @@ export * from './controlMetadata'
 export * from './controlValueHelp'
 export { ODataV2CountModes } from './countMode'
 export type { ODataV2CountMode } from './countMode'
-export type { ODataDraftAction, ODataDraftActions, ODataDraftCreateOptions, ODataDraftNewActionDefaultOptions, ODataDraftNewActionMetadata, ODataDraftNewActionOptions, ODataDraftNewActionParameter, ODataDraftOperationOptions, ODataDraftParameterDefault, ODataDraftSessionOptions } from './draft'
+export type { ODataDraftAction, ODataDraftActions, ODataDraftCreateOptions, ODataDraftMode, ODataDraftNewActionDefaultOptions, ODataDraftNewActionMetadata, ODataDraftNewActionOptions, ODataDraftNewActionParameter, ODataDraftOperationOptions, ODataDraftParameterDefault, ODataDraftSessionOptions, ODataDraftShareOptions, ODataDraftShareUser, ODataLocalEditLock } from './draft'
 export type { ODataDraftEditor } from './draftEditor'
 
 export { useODataDraftEditor } from './draftEditor'

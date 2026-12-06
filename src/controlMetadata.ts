@@ -852,6 +852,12 @@ export function useODataControlMetadata(
   const error = shallowRef<unknown>()
   const loading = shallowRef(false)
   const requestedMetadata = computed(() => toValue(options).fields === undefined ? toValue(request) : undefined)
+  const requestedProperties = computed<readonly string[] | undefined>((previous) => {
+    const next = requestedMetadata.value?.properties?.slice()
+    return next && previous && next.length === previous.length && next.every((property, index) => property === previous[index])
+      ? previous
+      : next
+  })
   watch([
     () => requestedMetadata.value?.version,
     () => requestedMetadata.value?.model,
@@ -860,7 +866,7 @@ export function useODataControlMetadata(
     () => requestedMetadata.value?.qualifier,
     () => requestedMetadata.value?.selectionVariant,
     () => requestedMetadata.value?.chartQualifier,
-    () => requestedMetadata.value?.properties,
+    requestedProperties,
     () => requestedMetadata.value?.discoverProperties,
     () => requestedMetadata.value?.discoverActions,
     () => requestedMetadata.value?.includeSemanticKeys,

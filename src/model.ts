@@ -5895,12 +5895,12 @@ export function useODataContext<T extends ODataEntity>(model: ODataModel, path: 
   const pathValue = isRef(path) ? path.value : path
   const binding = model.bindContext<T>(pathValue, parameters, parentContext)
   const stopPathWatch = isRef(path)
-    ? watch(path, (nextPath) => {
+    ? watch(path, (nextPath, _, onCleanup) => {
+        let current = true
+        onCleanup(() => current = false)
         void binding.setPath(nextPath).catch((cause) => {
-          if (binding.error.value) {
-            return
-          }
-          binding.error.value = cause instanceof Error ? cause : new Error(String(cause))
+          if (current && !binding.error.value)
+            binding.error.value = cause instanceof Error ? cause : new Error(String(cause))
         })
       }, { flush: 'sync' })
     : undefined

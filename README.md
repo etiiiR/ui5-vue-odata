@@ -113,6 +113,10 @@ The development install uses the `@ui5-vue/core` archive in `vendor/`. The publi
 
 Copyright 2026 Etienne Roulet. Licensed under the [Apache License, Version 2.0](LICENSE). [NOTICE](NOTICE) and [THIRDPARTY.md](THIRDPARTY.md) list the third-party material, such as the Apache-2.0 OpenUI5 texts.
 
+### Attribution
+
+If you use this project, please consider crediting **Etienne Roulet** in your README, documentation, or app credits. You can use “UI5 Vue OData by Etienne Roulet.”
+
 ## Trademarks
 
 This is an independent open-source project. It is not affiliated with, sponsored by, or endorsed by SAP SE. SAP, SAPUI5, OpenUI5, UI5, SAP Fiori and other SAP product names and logos are trademarks or registered trademarks of SAP SE (or an SAP affiliate company) in Germany and other countries. They are used here only to describe compatibility.
